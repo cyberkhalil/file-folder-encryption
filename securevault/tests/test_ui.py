@@ -89,7 +89,19 @@ def test_stylesheet_assets_and_icons_resolved(qapp: QApplication) -> None:
         assert (THEME_DIR / asset).is_file(), asset
     for kind in ("encrypt", "decrypt", "folder", "key", "sign", "settings", "moon", "sun"):
         assert not make_icon(kind).pixmap(QSize(20, 20)).isNull(), kind
-    assert not make_logo_pixmap(42).isNull()
+    # الشعار الرسمي للتطبيق (درع SecureVault) موجود ومُحمَّل ويُستخدم في الشريط الجانبي وأيقونة النافذة
+    from app.ui import icons
+
+    assets_dir = Path(icons.__file__).resolve().parent / "assets"
+    assert (assets_dir / "logo_emblem.png").is_file()
+    assert (assets_dir / "logo.png").is_file()
+    assert icons._emblem() is not None and not icons._emblem().isNull()
+    logo = make_logo_pixmap(42)
+    assert not logo.isNull()
+    center = logo.toImage().pixelColor(logo.width() // 2, logo.height() // 2)
+    assert center.alpha() == 255  # البطاقة البيضاء غير شفافة
+    corner = logo.toImage().pixelColor(0, 0)
+    assert corner.alpha() == 0  # الزوايا الدائرية شفافة
     assert not make_app_icon().isNull()
 
 

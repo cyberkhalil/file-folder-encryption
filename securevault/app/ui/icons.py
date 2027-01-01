@@ -5,12 +5,14 @@
 from __future__ import annotations
 
 import math
+from pathlib import Path
 
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import (
     QBrush,
     QColor,
     QIcon,
+    QImage,
     QLinearGradient,
     QPainter,
     QPainterPath,
@@ -20,6 +22,11 @@ from PySide6.QtGui import (
 
 NAV_ICON_IDLE = "#a9bad6"
 NAV_ICON_ACTIVE = "#ffffff"
+
+_ASSET_DIR = Path(__file__).resolve().parent / "assets"
+_EMBLEM_FILE = _ASSET_DIR / "logo_emblem.png"
+_EMBLEM_CACHE: QImage | None = None
+_EMBLEM_TRIED = False
 
 _VIEW = 24.0  # مساحة الإحداثيات المنطقية للأيقونة
 _LINE = 1.9  # سماكة الخط الافتراضية داخل مساحة 24×24
@@ -265,11 +272,45 @@ def make_icon(kind: str, color: str = NAV_ICON_IDLE) -> QIcon:
 
 
 # ============================================================================ الشعار وأيقونة التطبيق
+def _emblem() -> QImage | None:
+    """شعار الدرع الرسمي (logo_emblem.png) بخلفية شفافة، مع تخزين مؤقت."""
+    global _EMBLEM_CACHE, _EMBLEM_TRIED
+    if not _EMBLEM_TRIED:
+        _EMBLEM_TRIED = True
+        image = QImage(str(_EMBLEM_FILE))
+        _EMBLEM_CACHE = image if not image.isNull() else None
+    return _EMBLEM_CACHE
+
+
 def _render_logo(physical: int) -> QPixmap:
+    """يرسم أيقونة التطبيق: الشعار الرسمي داخل بطاقة بيضاء بحواف دائرية.
+
+    إن لم يتوفر ملف الشعار (logo_emblem.png) يعود إلى رسم قفل متجهي بسيط.
+    """
     pixmap = QPixmap(physical, physical)
     pixmap.fill(Qt.GlobalColor.transparent)
     painter = QPainter(pixmap)
     painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+    painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
+
+    emblem = _emblem()
+    if emblem is not None:
+        rect = QRectF(0.5, 0.5, physical - 1.0, physical - 1.0)
+        radius = physical * 0.24
+        painter.setPen(QPen(QColor(15, 42, 77, 42), max(1.0, physical * 0.012)))
+        painter.setBrush(QBrush(QColor("#ffffff")))
+        painter.drawRoundedRect(rect, radius, radius)
+        inner = int(round(physical * 0.88))
+        scaled = emblem.scaled(
+            inner,
+            inner,
+            Qt.AspectRatioMode.KeepAspectRatio,
+            Qt.TransformationMode.SmoothTransformation,
+        )
+        painter.drawImage((physical - scaled.width()) / 2.0, (physical - scaled.height()) / 2.0, scaled)
+        painter.end()
+        return pixmap
+
     rect = QRectF(0.0, 0.0, physical, physical)
     gradient = QLinearGradient(rect.topLeft(), rect.bottomRight())
     gradient.setColorAt(0.0, QColor("#5b93ff"))
