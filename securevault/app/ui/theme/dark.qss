@@ -1,0 +1,368 @@
+/* SecureVault — الثيم الداكن */
+* {
+    font-family: "Segoe UI", "Tahoma", "Arial", sans-serif;
+    font-size: 10pt;
+}
+
+QMainWindow, QWidget#Root, QDialog {
+    background: #0b1220;
+    color: #e2e8f0;
+}
+
+/* ------------------------------- الشريط الجانبي */
+QFrame#Sidebar {
+    background: #080d18;
+    border: none;
+}
+QLabel#AppTitle {
+    color: #ffffff;
+    font-size: 15pt;
+    font-weight: 700;
+}
+QLabel#AppSubtitle {
+    color: #7f93b3;
+    font-size: 9pt;
+}
+QPushButton[nav="true"] {
+    text-align: right;
+    padding: 11px 14px;
+    border: none;
+    border-radius: 10px;
+    color: #c3d0e6;
+    background: transparent;
+    font-size: 10.5pt;
+    font-weight: 600;
+}
+QPushButton[nav="true"]:hover {
+    background: #16223a;
+}
+QPushButton[nav="true"]:checked {
+    background: #2f6df6;
+    color: #ffffff;
+}
+QLabel#KeyStoreStatus {
+    color: #9fb3d1;
+    font-size: 9pt;
+    padding: 8px;
+    background: #0f1a30;
+    border-radius: 8px;
+}
+QLabel#AppVersion {
+    color: #56688a;
+    font-size: 8.5pt;
+}
+
+/* ------------------------------- التخطيط العام */
+QStackedWidget {
+    background: transparent;
+}
+QScrollArea {
+    border: none;
+    background: transparent;
+}
+QScrollArea > QWidget > QWidget {
+    background: transparent;
+}
+
+QFrame[card="true"] {
+    background: #111c30;
+    border: 1px solid #1e2c47;
+    border-radius: 14px;
+}
+QLabel[role="pageTitle"] {
+    font-size: 16pt;
+    font-weight: 700;
+    color: #f1f5f9;
+}
+QLabel[role="pageSubtitle"] {
+    color: #93a4c0;
+    font-size: 10pt;
+}
+QLabel[role="sectionTitle"] {
+    font-size: 11.5pt;
+    font-weight: 700;
+    color: #f1f5f9;
+}
+QLabel[role="hint"] {
+    color: #8a9bb8;
+    font-size: 9pt;
+}
+QLabel[role="fieldLabel"] {
+    color: #cbd5e1;
+    font-weight: 600;
+}
+QLabel[role="mono"] {
+    font-family: "Consolas", "Courier New", monospace;
+    color: #a7b6cf;
+    font-size: 9pt;
+}
+
+/* ------------------------------- عناصر الإدخال */
+QLineEdit, QComboBox, QSpinBox, QPlainTextEdit {
+    background: #0d1729;
+    border: 1px solid #263654;
+    border-radius: 8px;
+    padding: 7px 10px;
+    color: #e2e8f0;
+    selection-background-color: #2f6df6;
+    selection-color: #ffffff;
+}
+QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QPlainTextEdit:focus {
+    border: 1px solid #4f8cff;
+    background: #0f1c33;
+}
+QLineEdit:disabled, QComboBox:disabled, QSpinBox:disabled {
+    background: #0c1526;
+    color: #5c6c88;
+}
+QComboBox::drop-down {
+    border: none;
+    width: 24px;
+}
+QComboBox QAbstractItemView {
+    background: #111c30;
+    border: 1px solid #263654;
+    selection-background-color: #1d3a6e;
+    selection-color: #ffffff;
+    outline: none;
+}
+QSpinBox::up-button, QSpinBox::down-button {
+    width: 16px;
+    border: none;
+    background: transparent;
+}
+
+/* ------------------------------- الأزرار */
+QPushButton {
+    background: #1a2842;
+    border: 1px solid #2a3b5c;
+    border-radius: 8px;
+    padding: 7px 14px;
+    color: #e2e8f0;
+    font-weight: 600;
+}
+QPushButton:hover {
+    background: #22345a;
+}
+QPushButton:pressed {
+    background: #2a3f6b;
+}
+QPushButton:disabled {
+    color: #5c6c88;
+    background: #101a2d;
+    border-color: #1b2942;
+}
+QPushButton[primary="true"] {
+    background: #2f6df6;
+    color: #ffffff;
+    border: none;
+    padding: 9px 20px;
+}
+QPushButton[primary="true"]:hover {
+    background: #4a81f8;
+}
+QPushButton[primary="true"]:disabled {
+    background: #1d3a6e;
+    color: #8fa5cc;
+}
+QPushButton[danger="true"] {
+    background: #3b1518;
+    color: #fca5a5;
+    border: 1px solid #5b1f24;
+}
+QPushButton[danger="true"]:hover {
+    background: #4d1b1f;
+}
+QPushButton[flat="true"] {
+    background: transparent;
+    border: none;
+    color: #6ea0ff;
+    padding: 4px 8px;
+}
+QPushButton[flat="true"]:hover {
+    background: #16223a;
+}
+
+/* ------------------------------- منطقة السحب والإفلات */
+QFrame[dropzone="true"] {
+    background: #0d1729;
+    border: 2px dashed #3a4c6e;
+    border-radius: 12px;
+}
+QFrame[dropzone="true"][drag="true"] {
+    border-color: #4f8cff;
+    background: #13233f;
+}
+QLabel#DropTitle {
+    color: #cbd5e1;
+    font-size: 10.5pt;
+    font-weight: 600;
+    background: transparent;
+}
+QLabel#DropPath {
+    color: #6ea0ff;
+    font-size: 9pt;
+    background: transparent;
+}
+
+/* ------------------------------- شريط قوة كلمة المرور */
+QProgressBar {
+    border: none;
+    background: #1a2842;
+    border-radius: 5px;
+    height: 8px;
+    text-align: center;
+    color: transparent;
+}
+QProgressBar::chunk {
+    background: #2f6df6;
+    border-radius: 5px;
+}
+QProgressBar[strength="weak"]::chunk {
+    background: #ef4444;
+}
+QProgressBar[strength="fair"]::chunk {
+    background: #f59e0b;
+}
+QProgressBar[strength="good"]::chunk {
+    background: #3b82f6;
+}
+QProgressBar[strength="strong"]::chunk {
+    background: #22c55e;
+}
+QLabel[strengthText="true"] {
+    font-size: 8.5pt;
+    color: #8a9bb8;
+}
+
+/* ------------------------------- الجداول */
+QTableWidget {
+    background: #0d1729;
+    alternate-background-color: #0f1c33;
+    border: 1px solid #1e2c47;
+    border-radius: 10px;
+    gridline-color: #1b2942;
+    selection-background-color: #1d3a6e;
+    selection-color: #ffffff;
+}
+QTableWidget::item {
+    padding: 6px;
+}
+QHeaderView::section {
+    background: #16223a;
+    color: #cbd5e1;
+    padding: 7px;
+    border: none;
+    border-bottom: 1px solid #263654;
+    font-weight: 700;
+}
+QTableCornerButton::section {
+    background: #16223a;
+    border: none;
+}
+
+/* ------------------------------- سجل العمليات */
+QFrame#LogPanel {
+    background: #111c30;
+    border: 1px solid #1e2c47;
+    border-radius: 12px;
+}
+QTextEdit#LogText {
+    background: #0d1729;
+    border: 1px solid #1b2942;
+    border-radius: 8px;
+    color: #a7b6cf;
+    font-family: "Consolas", "Segoe UI", monospace;
+    font-size: 9pt;
+}
+
+/* ------------------------------- شريط الحالة والتقدم */
+QStatusBar {
+    background: #111c30;
+    border-top: 1px solid #1e2c47;
+    color: #cbd5e1;
+}
+QStatusBar QLabel {
+    color: #cbd5e1;
+}
+QProgressBar#TaskProgress {
+    height: 14px;
+    min-width: 220px;
+}
+
+/* ------------------------------- بطاقات النتائج */
+QLabel[badge="ok"] {
+    background: #0f2e1f;
+    color: #86efac;
+    border: 1px solid #1c5135;
+    border-radius: 10px;
+    padding: 10px 12px;
+}
+QLabel[badge="error"] {
+    background: #341417;
+    color: #fca5a5;
+    border: 1px solid #5b1f24;
+    border-radius: 10px;
+    padding: 10px 12px;
+}
+QLabel[badge="info"] {
+    background: #10244a;
+    color: #93c5fd;
+    border: 1px solid #1e3a6e;
+    border-radius: 10px;
+    padding: 10px 12px;
+}
+QLabel[badge="warn"] {
+    background: #33260c;
+    color: #fcd34d;
+    border: 1px solid #5c4514;
+    border-radius: 10px;
+    padding: 10px 12px;
+}
+
+/* ------------------------------- نوافذ الحوار */
+QDialog QLabel[role="sectionTitle"] {
+    color: #f1f5f9;
+}
+QMessageBox {
+    background: #111c30;
+    color: #e2e8f0;
+}
+QTabWidget::pane {
+    border: 1px solid #1e2c47;
+    border-radius: 10px;
+    background: #111c30;
+    top: -1px;
+}
+QTabBar::tab {
+    background: #16223a;
+    color: #a7b6cf;
+    padding: 8px 18px;
+    margin-left: 4px;
+    border-top-left-radius: 8px;
+    border-top-right-radius: 8px;
+    font-weight: 600;
+}
+QTabBar::tab:selected {
+    background: #2f6df6;
+    color: #ffffff;
+}
+QGroupBox {
+    border: 1px solid #1e2c47;
+    border-radius: 10px;
+    margin-top: 12px;
+    padding-top: 8px;
+    font-weight: 700;
+    color: #e2e8f0;
+}
+QGroupBox::title {
+    subcontrol-origin: margin;
+    right: 12px;
+    padding: 0 6px;
+}
+QToolTip {
+    background: #e2e8f0;
+    color: #0b1220;
+    border: none;
+    padding: 5px;
+}
