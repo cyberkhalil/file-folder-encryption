@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QSize, Qt
 from PySide6.QtWidgets import (
     QComboBox,
     QFileDialog,
@@ -18,8 +18,9 @@ from PySide6.QtWidgets import (
 )
 
 from ...services.common import SignResult, VerificationReport
-from ...util import format_duration, format_size, group_fingerprint
-from ..helpers import clear_badge, hint_label, make_card, page_header, section_title, set_badge
+from ...util import format_duration, group_fingerprint
+from ..helpers import PageHeader, clear_badge, field_label, hint_label, make_card, section_title, set_badge
+from ..icons import make_icon
 from ..widgets.drop_zone import DropZone
 from ..widgets.protection import populate_signing_combo, populate_verify_combo
 from .base import BasePage
@@ -28,12 +29,13 @@ from .base import BasePage
 class SignPage(BasePage):
     def __init__(self, win, parent: QWidget | None = None) -> None:
         super().__init__(win, parent)
-        title, subtitle = page_header(
-            "التوقيع والتحقق",
-            "وقّع الملفات رقمياً بمفتاح Ed25519 لإثبات المصدر وسلامة المحتوى، أو تحقّق من توقيع ملف وملف .sig، أو افحص تطابق بصمة SHA-256.",
+        self.body.addWidget(
+            PageHeader(
+                "sign",
+                "التوقيع والتحقق",
+                "وقّع الملفات رقمياً بمفتاح Ed25519 لإثبات المصدر وسلامة المحتوى، أو تحقّق من توقيع ملف وملف .sig، أو افحص تطابق بصمة SHA-256.",
+            )
         )
-        self.body.addWidget(title)
-        self.body.addWidget(subtitle)
 
         self.tabs = QTabWidget()
         self.tabs.addTab(self._build_sign_tab(), "توقيع ملف")
@@ -63,11 +65,12 @@ class SignPage(BasePage):
         self.sign_drop.pathChanged.connect(self._on_sign_source_changed)
         grid.addWidget(self.sign_drop, 1, 0, 1, 3)
 
-        grid.addWidget(QLabel("ملف التوقيع (.sig):"), 2, 0)
+        grid.addWidget(field_label("ملف التوقيع (.sig):"), 2, 0)
         self.sig_output_edit = QLineEdit()
         self.sig_output_edit.setPlaceholderText("افتراضياً: بجانب الملف باسم <اسم الملف>.sig")
         self.sig_output_edit.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
         browse = QPushButton("اختيار...")
+        browse.setCursor(Qt.CursorShape.PointingHandCursor)
         browse.clicked.connect(self._browse_sig_output)
         grid.addWidget(self.sig_output_edit, 2, 1)
         grid.addWidget(browse, 2, 2)
@@ -83,18 +86,23 @@ class SignPage(BasePage):
         key_layout.addWidget(self.signer_combo, 1, 0, Qt.AlignmentFlag.AlignRight)
         self.signer_hint = hint_label("")
         key_layout.addWidget(self.signer_hint, 2, 0, 1, 3)
+        key_layout.setColumnStretch(1, 1)
         layout.addWidget(key_card)
 
         actions = QHBoxLayout()
         actions.setSpacing(8)
         self.sign_btn = QPushButton("توقيع الملف")
         self.sign_btn.setProperty("primary", True)
+        self.sign_btn.setIcon(make_icon("sign", "#ffffff"))
+        self.sign_btn.setIconSize(QSize(18, 18))
         self.sign_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.sign_btn.clicked.connect(self._start_sign)
         clear_btn = QPushButton("تفريغ الحقول")
+        clear_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         clear_btn.clicked.connect(self._reset_sign_tab)
         self.sign_open_btn = QPushButton("فتح مجلد التوقيع")
         self.sign_open_btn.setProperty("flat", True)
+        self.sign_open_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.sign_open_btn.setVisible(False)
         self.sign_open_btn.clicked.connect(self._open_sig_folder)
         actions.addWidget(self.sign_btn)
@@ -130,11 +138,12 @@ class SignPage(BasePage):
         )
         self.verify_drop.pathChanged.connect(self._on_verify_file_changed)
         grid.addWidget(self.verify_drop, 1, 0, 1, 3)
-        grid.addWidget(QLabel("ملف التوقيع (.sig):"), 2, 0)
+        grid.addWidget(field_label("ملف التوقيع (.sig):"), 2, 0)
         self.sig_path_edit = QLineEdit()
         self.sig_path_edit.setPlaceholderText("يُكتشف تلقائياً: <اسم الملف>.sig")
         self.sig_path_edit.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
         browse = QPushButton("اختيار...")
+        browse.setCursor(Qt.CursorShape.PointingHandCursor)
         browse.clicked.connect(self._browse_sig_file)
         grid.addWidget(self.sig_path_edit, 2, 1)
         grid.addWidget(browse, 2, 2)
@@ -155,15 +164,19 @@ class SignPage(BasePage):
             ),
             2, 0, 1, 3,
         )
+        key_layout.setColumnStretch(1, 1)
         layout.addWidget(key_card)
 
         actions = QHBoxLayout()
         actions.setSpacing(8)
         self.verify_btn = QPushButton("التحقق من التوقيع")
         self.verify_btn.setProperty("primary", True)
+        self.verify_btn.setIcon(make_icon("check", "#ffffff"))
+        self.verify_btn.setIconSize(QSize(18, 18))
         self.verify_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.verify_btn.clicked.connect(self._start_verify)
         clear_btn = QPushButton("تفريغ الحقول")
+        clear_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         clear_btn.clicked.connect(self._reset_verify_tab)
         actions.addWidget(self.verify_btn)
         actions.addWidget(clear_btn)
@@ -195,7 +208,7 @@ class SignPage(BasePage):
             dialog_title="اختر الملف المطلوب حساب بصمته",
         )
         grid.addWidget(self.hash_drop, 1, 0, 1, 3)
-        grid.addWidget(QLabel("البصمة المتوقعة (SHA-256):"), 2, 0)
+        grid.addWidget(field_label("البصمة المتوقعة (SHA-256):"), 2, 0)
         self.expected_hash_edit = QLineEdit()
         self.expected_hash_edit.setPlaceholderText("أدخل 64 خانة سداسية عشرية (يمكن نسخها من نتيجة التشفير/الموقع الرسمي)")
         self.expected_hash_edit.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
@@ -206,9 +219,12 @@ class SignPage(BasePage):
         actions.setSpacing(8)
         self.hash_btn = QPushButton("التحقق من البصمة")
         self.hash_btn.setProperty("primary", True)
+        self.hash_btn.setIcon(make_icon("check", "#ffffff"))
+        self.hash_btn.setIconSize(QSize(18, 18))
         self.hash_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.hash_btn.clicked.connect(self._start_hash_check)
         clear_btn = QPushButton("تفريغ الحقول")
+        clear_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         clear_btn.clicked.connect(self._reset_hash_tab)
         actions.addWidget(self.hash_btn)
         actions.addWidget(clear_btn)

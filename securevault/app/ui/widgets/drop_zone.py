@@ -8,6 +8,10 @@ from PySide6.QtGui import QDragEnterEvent, QDropEvent, QMouseEvent
 from PySide6.QtWidgets import QFileDialog, QFrame, QLabel, QVBoxLayout, QWidget
 
 from ..helpers import repolish
+from ..icons import make_pixmap
+
+_IDLE_COLOR = "#3b7bff"
+_DONE_COLOR = "#16a34a"
 
 
 class DropZone(QFrame):
@@ -33,19 +37,26 @@ class DropZone(QFrame):
         self._path = ""
         self.setProperty("dropzone", True)
         self.setAcceptDrops(True)
-        self.setMinimumHeight(92)
+        self.setMinimumHeight(104)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(16, 12, 16, 12)
-        layout.setSpacing(4)
+        layout.setContentsMargins(16, 10, 16, 10)
+        layout.setSpacing(3)
+
+        self._icon = QLabel()
+        self._icon.setObjectName("DropIcon")
+        self._icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._icon.setFixedHeight(30)
+        self._icon.setPixmap(make_pixmap("upload" if self._accept == "file" else "folder", _IDLE_COLOR, 26))
 
         default_title = (
             "اسحب المجلد وأفلته هنا، أو انقر للاختيار"
             if self._accept == "folder"
             else "اسحب الملف وأفلته هنا، أو انقر للاختيار"
         )
-        self._title = QLabel(title or default_title)
+        self._default_title = title or default_title
+        self._title = QLabel(self._default_title)
         self._title.setObjectName("DropTitle")
         self._title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._title.setWordWrap(True)
@@ -55,10 +66,9 @@ class DropZone(QFrame):
         self._path_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._path_label.setWordWrap(True)
 
-        layout.addStretch(1)
+        layout.addWidget(self._icon)
         layout.addWidget(self._title)
         layout.addWidget(self._path_label)
-        layout.addStretch(1)
 
     # ------------------------------------------------------------------ الحالة
     def path(self) -> str:
@@ -70,6 +80,15 @@ class DropZone(QFrame):
             return
         self._path = text
         self._path_label.setText(text or "لم يتم اختيار أي عنصر بعد")
+        self._path_label.setProperty("selected", bool(text))
+        repolish(self._path_label)
+        self._icon.setPixmap(
+            make_pixmap(
+                "check" if text else ("upload" if self._accept == "file" else "folder"),
+                _DONE_COLOR if text else _IDLE_COLOR,
+                26,
+            )
+        )
         if emit:
             self.pathChanged.emit(text)
 

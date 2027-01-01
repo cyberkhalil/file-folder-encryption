@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QSize, Qt
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -20,7 +20,8 @@ from ...core.cipher_engine import ALG_AES_GCM, ALG_CHACHA20
 from ...core.file_format import WRAP_PASSWORD
 from ...services.common import EncryptResult
 from ...util import format_duration, format_size
-from ..helpers import clear_badge, hint_label, make_card, page_header, section_title, set_badge
+from ..helpers import PageHeader, clear_badge, field_label, hint_label, make_card, section_title, set_badge
+from ..icons import make_icon
 from ..widgets.drop_zone import DropZone
 from ..widgets.protection import ProtectionSelector, populate_signing_combo
 from .base import BasePage, open_folder
@@ -31,12 +32,13 @@ class EncryptPage(BasePage):
         super().__init__(win, parent)
         self._last_output: Path | None = None
 
-        title, subtitle = page_header(
-            "تشفير الملفات",
-            "اختر ملفاً، ثم حدّد طريقة الحماية والخوارزمية. يُنتج التطبيق ملفاً مشفراً بامتداد .ucs يحمل السرية والسلامة معاً.",
+        self.body.addWidget(
+            PageHeader(
+                "encrypt",
+                "تشفير الملفات",
+                "اختر ملفاً، ثم حدّد طريقة الحماية والخوارزمية. يُنتج التطبيق ملفاً مشفراً بامتداد .ucs يحمل السرية والسلامة معاً.",
+            )
         )
-        self.body.addWidget(title)
-        self.body.addWidget(subtitle)
 
         # ------------------------------------------------------------ بطاقة الملف
         file_card = make_card()
@@ -53,11 +55,13 @@ class EncryptPage(BasePage):
         self.drop.pathChanged.connect(self._on_source_changed)
         file_layout.addWidget(self.drop, 1, 0, 1, 3)
 
-        file_layout.addWidget(QLabel("ملف المخرجات (.ucs):"), 2, 0)
+        file_layout.addWidget(field_label("ملف المخرجات (.ucs):"), 2, 0)
         self.output_edit = QLineEdit()
         self.output_edit.setPlaceholderText("يُحدَّد تلقائياً بجانب الملف الأصلي")
         self.output_edit.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
         browse_out = QPushButton("اختيار...")
+        browse_out.setCursor(Qt.CursorShape.PointingHandCursor)
+        browse_out.setToolTip("اختر مكان حفظ الملف المشفر")
         browse_out.clicked.connect(self._browse_output)
         file_layout.addWidget(self.output_edit, 2, 1)
         file_layout.addWidget(browse_out, 2, 2)
@@ -81,10 +85,11 @@ class EncryptPage(BasePage):
         opt.setVerticalSpacing(8)
         opt.addWidget(section_title("3) خوارزمية التشفير والتوقيع الرقمي"), 0, 0, 1, 3)
 
-        opt.addWidget(QLabel("خوارزمية تشفير المحتوى:"), 1, 0)
+        opt.addWidget(field_label("خوارزمية تشفير المحتوى:"), 1, 0)
         self.alg_combo = QComboBox()
         self.alg_combo.addItem(ALG_AES_GCM)
         self.alg_combo.addItem(ALG_CHACHA20)
+        self.alg_combo.setMinimumWidth(240)
         self.alg_combo.setToolTip("AES-256-GCM هو الافتراضي؛ ChaCha20-Poly1305 بديل سريع في البرمجيات.")
         opt.addWidget(self.alg_combo, 1, 1, Qt.AlignmentFlag.AlignRight)
 
@@ -93,12 +98,13 @@ class EncryptPage(BasePage):
         self.sign_check.toggled.connect(self._on_sign_toggled)
         opt.addWidget(self.sign_check, 2, 0, 1, 3)
 
-        opt.addWidget(QLabel("مفتاح التوقيع:"), 3, 0)
+        opt.addWidget(field_label("مفتاح التوقيع:"), 3, 0)
         self.signer_combo = QComboBox()
-        self.signer_combo.setMinimumWidth(260)
+        self.signer_combo.setMinimumWidth(280)
         opt.addWidget(self.signer_combo, 3, 1, Qt.AlignmentFlag.AlignRight)
         self.signer_hint = hint_label("")
         opt.addWidget(self.signer_hint, 4, 0, 1, 3)
+        opt.setColumnStretch(2, 1)
         self.body.addWidget(options_card)
 
         # ------------------------------------------------------------ الأزرار والنتيجة
@@ -106,12 +112,16 @@ class EncryptPage(BasePage):
         actions.setSpacing(8)
         self.encrypt_btn = QPushButton("تشفير الملف")
         self.encrypt_btn.setProperty("primary", True)
+        self.encrypt_btn.setIcon(make_icon("encrypt", "#ffffff"))
+        self.encrypt_btn.setIconSize(QSize(18, 18))
         self.encrypt_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.encrypt_btn.clicked.connect(self._start_encrypt)
         self.clear_btn = QPushButton("تفريغ الحقول")
+        self.clear_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.clear_btn.clicked.connect(self.reset)
         self.open_btn = QPushButton("فتح مجلد المخرجات")
         self.open_btn.setProperty("flat", True)
+        self.open_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.open_btn.clicked.connect(self._open_output_folder)
         self.open_btn.setVisible(False)
         actions.addWidget(self.encrypt_btn)

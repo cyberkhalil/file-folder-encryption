@@ -24,8 +24,8 @@ class BasePage(QWidget):
         self.content = QWidget()
         self.scroll.setWidget(self.content)
         self.body = QVBoxLayout(self.content)
-        self.body.setContentsMargins(6, 6, 6, 6)
-        self.body.setSpacing(12)
+        self.body.setContentsMargins(8, 4, 8, 6)
+        self.body.setSpacing(10)
 
     def add_footer_stretch(self) -> None:
         self.body.addStretch(1)

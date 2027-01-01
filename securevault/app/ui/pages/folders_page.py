@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QSize, Qt
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -24,7 +24,8 @@ from ...core.file_format import WRAP_PASSWORD
 from ...services.common import DecryptResult, EncryptResult
 from ...services.file_service import FileInfo
 from ...util import format_duration, format_size
-from ..helpers import clear_badge, hint_label, make_card, page_header, section_title, set_badge
+from ..helpers import PageHeader, clear_badge, field_label, hint_label, make_card, section_title, set_badge
+from ..icons import make_icon
 from ..widgets.drop_zone import DropZone
 from ..widgets.protection import (
     ProtectionSelector,
@@ -43,12 +44,13 @@ class FoldersPage(BasePage):
         self._last_encrypt_output: Path | None = None
         self._last_decrypt_output: Path | None = None
 
-        title, subtitle = page_header(
-            "تشفير المجلدات",
-            "يُحوَّل المجلد كاملاً (مع مجلداته الفرعية وأسمائه العربية) إلى أرشيف مضغوط ثم يُشفَّر كملف واحد .ucsf، ويُستعاد لاحقاً ببنيته الأصلية.",
+        self.body.addWidget(
+            PageHeader(
+                "folder",
+                "تشفير المجلدات",
+                "يُحوَّل المجلد كاملاً (مع مجلداته الفرعية وأسمائه العربية) إلى أرشيف مضغوط ثم يُشفَّر كملف واحد .ucsf، ويُستعاد لاحقاً ببنيته الأصلية.",
+            )
         )
-        self.body.addWidget(title)
-        self.body.addWidget(subtitle)
 
         self.tabs = QTabWidget()
         self.tabs.addTab(self._build_encrypt_tab(), "تشفير مجلد")
@@ -77,11 +79,12 @@ class FoldersPage(BasePage):
         self.folder_drop.pathChanged.connect(self._on_folder_changed)
         grid.addWidget(self.folder_drop, 1, 0, 1, 3)
 
-        grid.addWidget(QLabel("ملف المخرجات (.ucsf):"), 2, 0)
+        grid.addWidget(field_label("ملف المخرجات (.ucsf):"), 2, 0)
         self.folder_output_edit = QLineEdit()
         self.folder_output_edit.setPlaceholderText("يُحدَّد تلقائياً بجانب المجلد الأصلي (خارج المجلد)")
         self.folder_output_edit.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
         browse = QPushButton("اختيار...")
+        browse.setCursor(Qt.CursorShape.PointingHandCursor)
         browse.clicked.connect(self._browse_folder_output)
         grid.addWidget(self.folder_output_edit, 2, 1)
         grid.addWidget(browse, 2, 2)
@@ -102,32 +105,38 @@ class FoldersPage(BasePage):
         opt.setHorizontalSpacing(10)
         opt.setVerticalSpacing(8)
         opt.addWidget(section_title("3) خوارزمية التشفير والتوقيع الرقمي"), 0, 0, 1, 3)
-        opt.addWidget(QLabel("خوارزمية تشفير المحتوى:"), 1, 0)
+        opt.addWidget(field_label("خوارزمية تشفير المحتوى:"), 1, 0)
         self.folder_alg_combo = QComboBox()
         self.folder_alg_combo.addItem(ALG_AES_GCM)
         self.folder_alg_combo.addItem(ALG_CHACHA20)
+        self.folder_alg_combo.setMinimumWidth(240)
         opt.addWidget(self.folder_alg_combo, 1, 1, Qt.AlignmentFlag.AlignRight)
         self.folder_sign_check = QCheckBox("توقيع الحزمة المشفرة رقمياً باستخدام Ed25519 (اختياري)")
         self.folder_sign_check.toggled.connect(self._on_folder_sign_toggled)
         opt.addWidget(self.folder_sign_check, 2, 0, 1, 3)
-        opt.addWidget(QLabel("مفتاح التوقيع:"), 3, 0)
+        opt.addWidget(field_label("مفتاح التوقيع:"), 3, 0)
         self.folder_signer_combo = QComboBox()
-        self.folder_signer_combo.setMinimumWidth(260)
+        self.folder_signer_combo.setMinimumWidth(280)
         opt.addWidget(self.folder_signer_combo, 3, 1, Qt.AlignmentFlag.AlignRight)
         self.folder_signer_hint = hint_label("")
         opt.addWidget(self.folder_signer_hint, 4, 0, 1, 3)
+        opt.setColumnStretch(2, 1)
         layout.addWidget(opt_card)
 
         actions = QHBoxLayout()
         actions.setSpacing(8)
         self.folder_encrypt_btn = QPushButton("تشفير المجلد")
         self.folder_encrypt_btn.setProperty("primary", True)
+        self.folder_encrypt_btn.setIcon(make_icon("encrypt", "#ffffff"))
+        self.folder_encrypt_btn.setIconSize(QSize(18, 18))
         self.folder_encrypt_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.folder_encrypt_btn.clicked.connect(self._start_folder_encrypt)
         clear_btn = QPushButton("تفريغ الحقول")
+        clear_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         clear_btn.clicked.connect(self.reset_encrypt_tab)
         self.folder_open_btn = QPushButton("فتح مجلد المخرجات")
         self.folder_open_btn.setProperty("flat", True)
+        self.folder_open_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.folder_open_btn.clicked.connect(self._open_encrypt_output)
         self.folder_open_btn.setVisible(False)
         actions.addWidget(self.folder_encrypt_btn)
@@ -177,10 +186,11 @@ class FoldersPage(BasePage):
         key_layout.addWidget(section_title("2) وسيلة فك التشفير"), 0, 0, 1, 3)
         self.folder_unwrap = UnwrapSelector(self.ctx.key_service)
         key_layout.addWidget(self.folder_unwrap, 1, 0, 1, 3)
-        key_layout.addWidget(QLabel("مفتاح التحقق من التوقيع المضمن (اختياري):"), 2, 0)
+        key_layout.addWidget(field_label("مفتاح التحقق من التوقيع المضمن (اختياري):"), 2, 0)
         self.folder_verify_combo = QComboBox()
-        self.folder_verify_combo.setMinimumWidth(260)
+        self.folder_verify_combo.setMinimumWidth(280)
         key_layout.addWidget(self.folder_verify_combo, 2, 1, Qt.AlignmentFlag.AlignRight)
+        key_layout.setColumnStretch(2, 1)
         key_layout.addWidget(
             hint_label("اختر المفتاح العام Ed25519 للمُرسل للتحقق من التوقيع المضمن قبل الاستخراج."),
             3, 0, 1, 3,
@@ -192,11 +202,12 @@ class FoldersPage(BasePage):
         out.setContentsMargins(16, 14, 16, 14)
         out.setVerticalSpacing(8)
         out.addWidget(section_title("3) مجلد استعادة المجلد"), 0, 0, 1, 3)
-        out.addWidget(QLabel("مجلد المخرجات:"), 1, 0)
+        out.addWidget(field_label("مجلد المخرجات:"), 1, 0)
         self.folder_dest_edit = QLineEdit()
         self.folder_dest_edit.setPlaceholderText("افتراضياً: المجلد نفسه الذي يحتوي الحزمة المشفرة")
         self.folder_dest_edit.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
         browse = QPushButton("اختيار...")
+        browse.setCursor(Qt.CursorShape.PointingHandCursor)
         browse.clicked.connect(self._browse_folder_dest)
         out.addWidget(self.folder_dest_edit, 1, 1)
         out.addWidget(browse, 1, 2)
@@ -206,13 +217,17 @@ class FoldersPage(BasePage):
         actions.setSpacing(8)
         self.folder_decrypt_btn = QPushButton("فك تشفير المجلد")
         self.folder_decrypt_btn.setProperty("primary", True)
+        self.folder_decrypt_btn.setIcon(make_icon("decrypt", "#ffffff"))
+        self.folder_decrypt_btn.setIconSize(QSize(18, 18))
         self.folder_decrypt_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.folder_decrypt_btn.setEnabled(False)
         self.folder_decrypt_btn.clicked.connect(self._start_folder_decrypt)
         clear_btn = QPushButton("تفريغ الحقول")
+        clear_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         clear_btn.clicked.connect(self.reset_decrypt_tab)
         self.decrypt_open_btn = QPushButton("فتح مجلد المخرجات")
         self.decrypt_open_btn.setProperty("flat", True)
+        self.decrypt_open_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.decrypt_open_btn.clicked.connect(self._open_decrypt_output)
         self.decrypt_open_btn.setVisible(False)
         actions.addWidget(self.folder_decrypt_btn)

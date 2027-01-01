@@ -1,9 +1,11 @@
 """صفحة إدارة المفاتيح: إنشاء/فتح الخزنة المشفرة، توليد المفاتيح، التصدير والاستيراد."""
 from __future__ import annotations
 
+from datetime import datetime
 from pathlib import Path
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QSize, Qt
+from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QComboBox,
@@ -25,8 +27,9 @@ from PySide6.QtWidgets import (
 
 from ...core.errors import SecureVaultError
 from ...core.key_material import KEY_ED25519, KEY_RSA, KEY_X25519, RSA_ALLOWED_BITS
-from ...util import group_fingerprint
-from ..helpers import clear_badge, hint_label, make_card, page_header, section_title, set_badge
+from ...util import group_fingerprint, shorten_middle
+from ..helpers import PageHeader, clear_badge, field_label, hint_label, make_card, section_title, set_badge
+from ..icons import make_icon
 from ..widgets.password_field import PasswordField
 from .base import BasePage
 
@@ -35,6 +38,33 @@ _KEY_TYPE_LABELS = {
     KEY_ED25519: "Ed25519 — التوقيع الرقمي",
     KEY_RSA: "RSA — تبادل المفاتيح",
 }
+
+_KEY_TYPE_SHORT = {
+    KEY_X25519: "X25519",
+    KEY_ED25519: "Ed25519",
+    KEY_RSA: "RSA",
+}
+
+_MONO_FONT = "Consolas"
+
+
+def _ltr(text: str) -> str:
+    """يعزل النص اللاتيني (معرّفات، تواريخ، بصمات) باتجاه من اليسار إلى اليمين داخل واجهة RTL."""
+    return "\u2066" + text + "\u2069"
+
+
+def _short_type(record) -> str:
+    base = _KEY_TYPE_SHORT.get(record.key_type, record.key_type)
+    return f"{base}-{record.bits}" if record.bits else base
+
+
+def _format_created(value: str) -> str:
+    if not value:
+        return "—"
+    try:
+        return datetime.fromisoformat(value.replace("Z", "+00:00")).strftime("%Y-%m-%d %H:%M")
+    except ValueError:
+        return value
 
 
 class _PasswordDialog(QDialog):
@@ -46,8 +76,11 @@ class _PasswordDialog(QDialog):
         self.setModal(True)
         self.setMinimumWidth(380)
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(18, 16, 18, 16)
+        layout.setContentsMargins(20, 18, 20, 16)
         layout.setSpacing(10)
+        title_label = QLabel(title)
+        title_label.setProperty("role", "sectionTitle")
+        layout.addWidget(title_label)
         label = QLabel(prompt)
         label.setWordWrap(True)
         layout.addWidget(label)
@@ -59,30 +92,34 @@ class _PasswordDialog(QDialog):
             layout.addWidget(self._confirm)
         self.error = QLabel()
         self.error.setWordWrap(True)
-        self.error.setVisible(False)
+        clear_badge(self.error)
         layout.addWidget(self.error)
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
-        buttons.button(QDialogButtonBox.StandardButton.Ok).setText("موافق")
-        buttons.button(QDialogButtonBox.StandardButton.Cancel).setText("إلغاء")
+        ok_button = buttons.button(QDialogButtonBox.StandardButton.Ok)
+        ok_button.setText("موافق")
+        ok_button.setProperty("primary", True)
+        cancel_button = buttons.button(QDialogButtonBox.StandardButton.Cancel)
+        cancel_button.setText("إلغاء")
         buttons.accepted.connect(self._accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
         self._require_confirm = confirm
         self._result = ""
+        self.password.edit.setFocus()
+
+    def _fail(self, message: str) -> None:
+        set_badge(self.error, "error", message)
 
     def _accept(self) -> None:
         value = self.password.text()
         if not value:
-            self.error.setText("أدخل كلمة المرور أولاً.")
-            self.error.setVisible(True)
+            self._fail("أدخل كلمة المرور أولاً.")
             return
         if len(value) < 8:
-            self.error.setText("كلمة المرور قصيرة جداً: استخدم 8 أحرف على الأقل.")
-            self.error.setVisible(True)
+            self._fail("كلمة المرور قصيرة جداً: استخدم 8 أحرف على الأقل.")
             return
         if self._require_confirm and self._confirm is not None and self._confirm.text() != value:
-            self.error.setText("كلمتا المرور غير متطابقتين.")
-            self.error.setVisible(True)
+            self._fail("كلمتا المرور غير متطابقتين.")
             return
         self._result = value
         self.accept()
@@ -99,12 +136,13 @@ class KeysPage(BasePage):
     def __init__(self, win, parent: QWidget | None = None) -> None:
         super().__init__(win, parent)
 
-        title, subtitle = page_header(
-            "إدارة المفاتيح",
-            "أنشئ خزنة مفاتيح مشفرة بكلمة مرور رئيسية (Argon2id + AES-256-GCM) لتوليد مفاتيح X25519 و Ed25519 و RSA وحفظها بأمان، مع تصدير المفاتيح العامة واستيرادها.",
+        self.body.addWidget(
+            PageHeader(
+                "key",
+                "إدارة المفاتيح",
+                "أنشئ خزنة مفاتيح مشفرة بكلمة مرور رئيسية (Argon2id + AES-256-GCM) لتوليد مفاتيح X25519 و Ed25519 و RSA وحفظها بأمان، مع تصدير المفاتيح العامة واستيرادها.",
+            )
         )
-        self.body.addWidget(title)
-        self.body.addWidget(subtitle)
 
         # ------------------------------------------------------------ حالة الخزنة
         self._status_card = make_card()
@@ -133,24 +171,28 @@ class KeysPage(BasePage):
 
         gen_grid = QGridLayout()
         gen_grid.setHorizontalSpacing(10)
-        gen_grid.setVerticalSpacing(6)
-        gen_grid.addWidget(QLabel("نوع المفتاح:"), 0, 0)
+        gen_grid.setVerticalSpacing(8)
+        gen_grid.addWidget(field_label("نوع المفتاح:"), 0, 0)
         self.key_type_combo = QComboBox()
         for key_type in (KEY_X25519, KEY_ED25519, KEY_RSA):
             self.key_type_combo.addItem(_KEY_TYPE_LABELS[key_type], key_type)
+        self.key_type_combo.setMinimumWidth(210)
         self.key_type_combo.currentIndexChanged.connect(self._on_type_changed)
         gen_grid.addWidget(self.key_type_combo, 0, 1)
-        gen_grid.addWidget(QLabel("اسم/وصف المفتاح:"), 0, 2)
+        gen_grid.addWidget(field_label("اسم/وصف المفتاح:"), 0, 2)
         self.key_label_edit = _make_line_edit("مثال: مفتاح العمل 2027")
         gen_grid.addWidget(self.key_label_edit, 0, 3)
-        gen_grid.addWidget(QLabel("حجم RSA (بت):"), 1, 0)
+        gen_grid.addWidget(field_label("حجم RSA (بت):"), 1, 0)
         self.rsa_bits_combo = QComboBox()
         for bits in RSA_ALLOWED_BITS:
             self.rsa_bits_combo.addItem(str(bits), bits)
+        self.rsa_bits_combo.setFixedWidth(120)
         self.rsa_bits_combo.setEnabled(False)
         gen_grid.addWidget(self.rsa_bits_combo, 1, 1, Qt.AlignmentFlag.AlignRight)
         self.generate_btn = QPushButton("توليد زوج مفاتيح جديد")
         self.generate_btn.setProperty("primary", True)
+        self.generate_btn.setIcon(make_icon("key", "#ffffff"))
+        self.generate_btn.setIconSize(QSize(18, 18))
         self.generate_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.generate_btn.clicked.connect(self._generate_key)
         gen_grid.addWidget(self.generate_btn, 1, 2, 1, 2, Qt.AlignmentFlag.AlignLeft)
@@ -160,20 +202,27 @@ class KeysPage(BasePage):
 
         self.own_table = QTableWidget(0, 5)
         self.own_table.setHorizontalHeaderLabels(["الاسم/الوصف", "النوع", "المعرّف", "أُنشئ في (UTC)", "بصمة SHA-256"])
-        _setup_table(self.own_table)
+        _prepare_table(self.own_table)
         self.own_table.itemSelectionChanged.connect(self._on_own_selection_changed)
         own_layout.addWidget(self.own_table)
+        self.own_empty_label = hint_label("")
+        own_layout.addWidget(self.own_empty_label)
 
         own_actions = QHBoxLayout()
         own_actions.setSpacing(8)
         self.export_pub_btn = QPushButton("تصدير المفتاح العام (.pub)")
+        self.export_pub_btn.setIcon(make_icon("download", "#3b82f6"))
+        self.export_pub_btn.setIconSize(QSize(16, 16))
         self.export_pub_btn.clicked.connect(self._export_public)
         self.export_priv_btn = QPushButton("تصدير المفتاح الخاص (PEM مشفّر)")
+        self.export_priv_btn.setIcon(make_icon("download", "#3b82f6"))
+        self.export_priv_btn.setIconSize(QSize(16, 16))
         self.export_priv_btn.clicked.connect(self._export_private)
         self.delete_own_btn = QPushButton("حذف المفتاح")
         self.delete_own_btn.setProperty("danger", True)
         self.delete_own_btn.clicked.connect(self._delete_own_key)
         for btn in (self.export_pub_btn, self.export_priv_btn, self.delete_own_btn):
+            btn.setCursor(Qt.CursorShape.PointingHandCursor)
             btn.setEnabled(False)
         own_actions.addWidget(self.export_pub_btn)
         own_actions.addWidget(self.export_priv_btn)
@@ -202,18 +251,24 @@ class KeysPage(BasePage):
             )
         )
         self.pub_table = QTableWidget(0, 5)
-        self.pub_table.setHorizontalHeaderLabels(["الاسم/الوصف", "النوع", "المعرّف", "تاريخ الإنشاء", "بصمة SHA-256"])
-        _setup_table(self.pub_table)
+        self.pub_table.setHorizontalHeaderLabels(["الاسم/الوصف", "النوع", "المعرّف", "أُنشئ في (UTC)", "بصمة SHA-256"])
+        _prepare_table(self.pub_table)
         self.pub_table.itemSelectionChanged.connect(self._on_pub_selection_changed)
         pub_layout.addWidget(self.pub_table)
+        self.pub_empty_label = hint_label("")
+        pub_layout.addWidget(self.pub_empty_label)
 
         pub_actions = QHBoxLayout()
         pub_actions.setSpacing(8)
         import_btn = QPushButton("استيراد ملف مفتاح عام (.pub)")
         import_btn.setProperty("primary", True)
+        import_btn.setIcon(make_icon("upload", "#ffffff"))
+        import_btn.setIconSize(QSize(18, 18))
+        import_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         import_btn.clicked.connect(self._import_public)
         self.remove_pub_btn = QPushButton("إزالة المفتاح من المخزن")
         self.remove_pub_btn.setProperty("danger", True)
+        self.remove_pub_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.remove_pub_btn.clicked.connect(self._remove_public)
         self.remove_pub_btn.setEnabled(False)
         pub_actions.addWidget(import_btn)
@@ -259,6 +314,8 @@ class KeysPage(BasePage):
         create_layout.addWidget(self.create_confirm)
         self.create_btn = QPushButton("إنشاء الخزنة المشفرة")
         self.create_btn.setProperty("primary", True)
+        self.create_btn.setIcon(make_icon("key", "#ffffff"))
+        self.create_btn.setIconSize(QSize(18, 18))
         self.create_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.create_btn.clicked.connect(self._create_keystore)
         create_layout.addWidget(self.create_btn, 0, Qt.AlignmentFlag.AlignLeft)
@@ -275,6 +332,8 @@ class KeysPage(BasePage):
         unlock_layout.addWidget(self.unlock_password)
         self.unlock_btn = QPushButton("فتح الخزنة")
         self.unlock_btn.setProperty("primary", True)
+        self.unlock_btn.setIcon(make_icon("decrypt", "#ffffff"))
+        self.unlock_btn.setIconSize(QSize(18, 18))
         self.unlock_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.unlock_btn.clicked.connect(self._unlock_keystore)
         unlock_layout.addWidget(self.unlock_btn, 0, Qt.AlignmentFlag.AlignLeft)
@@ -286,8 +345,10 @@ class KeysPage(BasePage):
         unlocked_layout.setContentsMargins(0, 0, 0, 0)
         unlocked_layout.setSpacing(8)
         self.lock_btn = QPushButton("قفل الخزنة")
+        self.lock_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.lock_btn.clicked.connect(self._lock_keystore)
         self.change_pwd_btn = QPushButton("تغيير كلمة المرور الرئيسية")
+        self.change_pwd_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.change_pwd_btn.clicked.connect(self._change_master_password)
         unlocked_layout.addWidget(self.lock_btn)
         unlocked_layout.addWidget(self.change_pwd_btn)
@@ -331,49 +392,62 @@ class KeysPage(BasePage):
     def _refresh_own_table(self) -> None:
         self._own_ids = []
         self.own_table.setRowCount(0)
-        if not self.ctx.key_service.is_unlocked:
+        unlocked = self.ctx.key_service.is_unlocked
+        if not unlocked:
+            self.own_empty_label.setText(
+                "خزنة المفاتيح مقفلة. افتحها لعرض مفاتيحك الخاصة أو توليد مفاتيح جديدة."
+            )
+            self.own_empty_label.setVisible(True)
             return
         records = self.ctx.key_service.list_own_keys()
-        for row, record in enumerate(records):
-            self.own_table.insertRow(row)
-            values = [
-                record.label or "—",
-                _KEY_TYPE_LABELS.get(record.key_type, record.key_type)
-                + (f" ({record.bits} بت)" if record.bits else ""),
-                record.key_id,
-                record.created_at or "—",
-                group_fingerprint(record.fingerprint),
-            ]
-            for col, value in enumerate(values):
-                item = QTableWidgetItem(value)
-                item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
-                if col == 2:
-                    item.setToolTip("معرّف المفتاح (مشتق من أول 16 خانة من بصمة SHA-256)")
-                self.own_table.setItem(row, col, item)
-            self._own_ids.append(record.key_id)
-        self.own_table.resizeColumnsToContents()
-        self.own_table.horizontalHeader().setSectionResizeMode(4, QHeaderView.ResizeMode.Stretch)
+        self._fill_key_table(self.own_table, self._own_ids, records)
+        self.own_empty_label.setText(
+            "لا توجد مفاتيح خاصة بعد. اختر نوع المفتاح واسمه ثم اضغط «توليد زوج مفاتيح جديد»."
+        )
+        self.own_empty_label.setVisible(self.own_table.rowCount() == 0)
 
     def _refresh_pub_table(self) -> None:
         self._pub_ids = []
         self.pub_table.setRowCount(0)
-        for row, record in enumerate(self.ctx.key_service.list_public_keys()):
-            self.pub_table.insertRow(row)
+        records = self.ctx.key_service.list_public_keys()
+        self._fill_key_table(self.pub_table, self._pub_ids, records)
+        self.pub_empty_label.setText(
+            "لا توجد مفاتيح عامة مستوردة بعد. استورد ملف مفتاح عام (.pub) وصله من أحد المستلمين أو المُوقّعين."
+        )
+        self.pub_empty_label.setVisible(self.pub_table.rowCount() == 0)
+
+    def _fill_key_table(self, table: QTableWidget, ids: list[str], records) -> None:
+        table.setRowCount(0)
+        for row, record in enumerate(records):
+            table.insertRow(row)
+            full_fingerprint = group_fingerprint(record.fingerprint)
             values = [
                 record.label or "—",
-                _KEY_TYPE_LABELS.get(record.key_type, record.key_type)
-                + (f" ({record.bits} بت)" if record.bits else ""),
-                record.key_id,
-                record.created_at or "—",
-                group_fingerprint(record.fingerprint),
+                _short_type(record),
+                _ltr(record.key_id),
+                _ltr(_format_created(record.created_at)),
+                _ltr(shorten_middle(record.fingerprint.upper(), 10, 8)),
+            ]
+            tooltips = [
+                f"الاسم/الوصف: {record.label or '—'}",
+                _KEY_TYPE_LABELS.get(record.key_type, record.key_type) + (f" ({record.bits} بت)" if record.bits else ""),
+                "معرّف المفتاح (مشتق من أول 16 خانة من بصمة SHA-256)",
+                f"تاريخ الإنشاء (UTC): {record.created_at or '—'}",
+                f"بصمة SHA-256 الكاملة:\n{full_fingerprint}",
             ]
             for col, value in enumerate(values):
                 item = QTableWidgetItem(value)
                 item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
-                self.pub_table.setItem(row, col, item)
-            self._pub_ids.append(record.key_id)
-        self.pub_table.resizeColumnsToContents()
-        self.pub_table.horizontalHeader().setSectionResizeMode(4, QHeaderView.ResizeMode.Stretch)
+                item.setToolTip(tooltips[col])
+                if col in (2, 4):
+                    font = QFont(_MONO_FONT)
+                    font.setPointSizeF(8.5 if col == 4 else 9.0)
+                    item.setFont(font)
+                    item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                elif col in (1, 3):
+                    item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                table.setItem(row, col, item)
+            ids.append(record.key_id)
 
     def _selected_own_id(self) -> str:
         row = self.own_table.currentRow()
@@ -714,15 +788,26 @@ class KeysPage(BasePage):
         self.win.notify(message, "error")
 
 
-def _setup_table(table: QTableWidget) -> None:
+def _prepare_table(table: QTableWidget) -> None:
     table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
     table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
     table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
     table.setAlternatingRowColors(True)
+    table.setShowGrid(False)
+    table.setWordWrap(False)
     table.verticalHeader().setVisible(False)
+    table.verticalHeader().setDefaultSectionSize(36)
     table.setMinimumHeight(150)
-    table.horizontalHeader().setHighlightSections(False)
-    table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
+    header = table.horizontalHeader()
+    header.setHighlightSections(False)
+    header.setStretchLastSection(False)
+    header.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
+    header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+    header.setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
+    header.setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
+    header.setSectionResizeMode(3, QHeaderView.ResizeMode.ResizeToContents)
+    header.setSectionResizeMode(4, QHeaderView.ResizeMode.Fixed)
+    table.setColumnWidth(4, 176)
 
 
 def _make_line_edit(placeholder: str) -> QLineEdit:

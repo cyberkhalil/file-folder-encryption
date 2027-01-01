@@ -69,6 +69,76 @@ def test_themes_load_and_switch(window: MainWindow, qapp: QApplication) -> None:
     assert qapp.styleSheet() == light
 
 
+def test_stylesheet_assets_and_icons_resolved(qapp: QApplication) -> None:
+    from PySide6.QtCore import QSize
+
+    from app.ui.icons import make_app_icon, make_icon, make_logo_pixmap
+    from app.ui.theme import THEME_DIR
+
+    for theme in ("light", "dark"):
+        sheet = load_stylesheet(theme)
+        assert "@THEME_DIR@" not in sheet
+        assert THEME_DIR.as_posix() in sheet
+    for asset in (
+        "check-light.svg", "check-dark.svg",
+        "chevron-down-light.svg", "chevron-down-dark.svg",
+        "chevron-up-light.svg", "chevron-up-dark.svg",
+        "radio-on-light.svg", "radio-on-dark.svg",
+        "radio-off-light.svg", "radio-off-dark.svg",
+    ):
+        assert (THEME_DIR / asset).is_file(), asset
+    for kind in ("encrypt", "decrypt", "folder", "key", "sign", "settings", "moon", "sun"):
+        assert not make_icon(kind).pixmap(QSize(20, 20)).isNull(), kind
+    assert not make_logo_pixmap(42).isNull()
+    assert not make_app_icon().isNull()
+
+
+def test_log_panel_is_collapsible_by_default(window: MainWindow, qapp: QApplication) -> None:
+    panel = window.log_panel
+    assert not panel.is_expanded()
+    assert panel.text.isHidden()
+    assert panel.clear_button.isEnabled() is False
+
+    window.notify("رسالة تجريبية", "info")
+    qapp.processEvents()
+    assert panel.count_label.text() == "1"
+    assert not panel.count_label.isHidden()
+    assert panel.clear_button.isEnabled() is True
+    assert panel.toggle_button.text() == "عرض السجل"
+
+    panel.toggle_button.click()
+    qapp.processEvents()
+    assert panel.is_expanded() and not panel.text.isHidden()
+    assert panel.toggle_button.text() == "إخفاء السجل"
+    assert panel.text.maximumHeight() <= 100
+
+    panel.clear_button.click()
+    qapp.processEvents()
+    assert panel.text.toPlainText() == ""
+    assert panel.count_label.isHidden()
+    assert panel.clear_button.isEnabled() is False
+
+    panel.set_expanded(False)
+    assert panel.text.isHidden()
+
+
+def test_sidebar_theme_toggle_switches_and_persists(window: MainWindow, qapp: QApplication) -> None:
+    assert window.theme_btn.text()
+    # زر تبديل المظهر ليس جزءاً من أزرار التنقل الستة
+    assert window.theme_btn not in window.nav_buttons
+    initial = window.ctx.settings_store.settings.theme
+    window.theme_btn.click()
+    qapp.processEvents()
+    expected = "light" if initial == "dark" else "dark"
+    assert window.ctx.settings_store.settings.theme == expected
+    assert qapp.styleSheet() == load_stylesheet(expected)
+    assert window.pages[5].theme_dark.isChecked() == (expected == "dark")
+    assert window.pages[5].theme_light.isChecked() == (expected == "light")
+    window.theme_btn.click()
+    qapp.processEvents()
+    assert window.ctx.settings_store.settings.theme == initial
+
+
 def test_password_strength_meter(qapp: QApplication) -> None:
     assert password_strength("")[0] == 0
     weak_score, weak_cat = password_strength("abc")
@@ -121,6 +191,18 @@ def test_keys_page_create_keystore_and_generate_key(window: MainWindow, qapp: QA
     _pump(qapp, lambda: not window.runner.is_busy and page.own_table.rowCount() == 1)
     assert page.own_table.item(0, 0).text() == "مفتاح التوقيع"
     assert len(window.ctx.key_service.list_own_keys()) == 1
+    # تنسيق الجدول: تاريخ مختصر، بصمة مختصرة مع البصمة الكاملة في التلميح، ونوع مختصر
+    created_cell = page.own_table.item(0, 3).text()
+    assert "20" in created_cell and ":" in created_cell and "T" not in created_cell
+    assert page.own_table.item(0, 1).text().startswith("Ed25519")
+    record = window.ctx.key_service.list_own_keys()[0]
+    fingerprint_tip = page.own_table.item(0, 4).toolTip()
+    assert "…" in page.own_table.item(0, 4).text() or "..." in page.own_table.item(0, 4).text()
+    assert record.fingerprint.upper()[:4] in fingerprint_tip
+    assert record.fingerprint.upper()[-4:] in fingerprint_tip
+    assert record.fingerprint.upper()[:10] in page.own_table.item(0, 4).text().replace("\u2066", "").replace("\u2069", "")
+    assert page.own_empty_label.isHidden()
+    assert not page.pub_empty_label.isHidden()  # لا توجد مفاتيح عامة بعد
 
     # قفل الخزنة
     page.lock_btn.click()

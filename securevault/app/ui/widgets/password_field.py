@@ -77,7 +77,7 @@ class PasswordField(QWidget):
         self.toggle_button = QPushButton("إظهار")
         self.toggle_button.setProperty("flat", True)
         self.toggle_button.setCheckable(True)
-        self.toggle_button.setFixedWidth(72)
+        self.toggle_button.setFixedWidth(68)
         self.toggle_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.toggle_button.setToolTip("إظهار أو إخفاء كلمة المرور")
         self.toggle_button.toggled.connect(self._toggle_visibility)

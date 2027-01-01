@@ -5,7 +5,6 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QComboBox,
     QHBoxLayout,
-    QLabel,
     QLineEdit,
     QPushButton,
     QRadioButton,
@@ -44,6 +43,8 @@ class ProtectionSelector(QWidget):
         mode_row.setSpacing(18)
         self.rb_password = QRadioButton("كلمة مرور (Argon2id)")
         self.rb_key = QRadioButton("مفتاح عام لمستلم (X25519 / RSA)")
+        for radio in (self.rb_password, self.rb_key):
+            radio.setCursor(Qt.CursorShape.PointingHandCursor)
         self.rb_password.setChecked(True)
         mode_row.addWidget(self.rb_password)
         mode_row.addWidget(self.rb_key)
@@ -81,6 +82,7 @@ class ProtectionSelector(QWidget):
         self.recipient_combo.setMinimumWidth(260)
         self.refresh_button = QPushButton("تحديث القائمة")
         self.refresh_button.setProperty("flat", True)
+        self.refresh_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.refresh_button.clicked.connect(self.refresh_keys)
         key_row.addWidget(self.recipient_combo, 1)
         key_row.addWidget(self.refresh_button, 0)

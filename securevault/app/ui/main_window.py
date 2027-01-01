@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any, Callable
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QCloseEvent
 from PySide6.QtWidgets import (
     QApplication,
@@ -25,6 +25,7 @@ from .. import __app_name__, __version__
 from ..context import AppContext
 from ..services.task_runner import TaskRunner
 from .helpers import repolish
+from .icons import NAV_ICON_ACTIVE, NAV_ICON_IDLE, make_app_icon, make_icon, make_logo_pixmap
 from .pages.decrypt_page import DecryptPage
 from .pages.encrypt_page import EncryptPage
 from .pages.folders_page import FoldersPage
@@ -33,6 +34,22 @@ from .pages.settings_page import SettingsPage
 from .pages.sign_page import SignPage
 from .theme import load_stylesheet
 from .widgets.log_panel import LogPanel
+
+# (نص الزر، تلميح شريط الحالة، نوع الأيقونة)
+_NAV_ENTRIES = [
+    ("تشفير الملفات", "تشفير ملف واحد إلى صيغة .ucs", "encrypt"),
+    ("فك تشفير الملفات", "استعادة الملفات المشفرة .ucs", "decrypt"),
+    ("تشفير المجلدات", "أرشفة وتشفير المجلدات .ucsf", "folder"),
+    ("إدارة المفاتيح", "توليد المفاتيح وتصديرها واستيرادها", "key"),
+    ("التوقيع والتحقق", "توقيع Ed25519 والتحقق من البصمات", "sign"),
+    ("الإعدادات", "المظهر ومعاملات Argon2id", "settings"),
+]
+
+_STATUS_DOT = {
+    "ok": "#22c55e",
+    "locked": "#f59e0b",
+    "none": "#94a3b8",
+}
 
 
 class MainWindow(QMainWindow):
@@ -45,8 +62,9 @@ class MainWindow(QMainWindow):
         self._restore_cb: Callable[[], None] | None = None
         self._busy_title = ""
         self.setWindowTitle(f"{__app_name__} — نظام تشفير الملفات والمجلدات")
-        self.resize(1200, 820)
-        self.setMinimumSize(980, 660)
+        self.setWindowIcon(make_app_icon())
+        self.resize(1240, 860)
+        self.setMinimumSize(1000, 680)
 
         root = QWidget()
         root.setObjectName("Root")
@@ -58,19 +76,30 @@ class MainWindow(QMainWindow):
         # ------------------------------------------------------------ الشريط الجانبي
         sidebar = QFrame()
         sidebar.setObjectName("Sidebar")
-        sidebar.setFixedWidth(252)
+        sidebar.setFixedWidth(256)
         side_layout = QVBoxLayout(sidebar)
-        side_layout.setContentsMargins(14, 20, 14, 16)
-        side_layout.setSpacing(8)
+        side_layout.setContentsMargins(14, 18, 14, 14)
+        side_layout.setSpacing(6)
 
+        brand = QHBoxLayout()
+        brand.setContentsMargins(2, 0, 2, 0)
+        brand.setSpacing(10)
+        logo = QLabel()
+        logo.setObjectName("AppLogo")
+        logo.setPixmap(make_logo_pixmap(42))
+        logo.setFixedSize(42, 42)
+        brand_text = QVBoxLayout()
+        brand_text.setContentsMargins(0, 0, 0, 0)
+        brand_text.setSpacing(0)
         app_title = QLabel(__app_name__)
         app_title.setObjectName("AppTitle")
-        app_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         app_subtitle = QLabel("تشفير الملفات والمجلدات")
         app_subtitle.setObjectName("AppSubtitle")
-        app_subtitle.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        side_layout.addWidget(app_title)
-        side_layout.addWidget(app_subtitle)
+        brand_text.addWidget(app_title)
+        brand_text.addWidget(app_subtitle)
+        brand.addWidget(logo, 0, Qt.AlignmentFlag.AlignVCenter)
+        brand.addLayout(brand_text, 1)
+        side_layout.addLayout(brand)
         side_layout.addSpacing(14)
 
         self.nav_group = QButtonGroup(self)
@@ -80,9 +109,17 @@ class MainWindow(QMainWindow):
 
         self.keystore_status = QLabel()
         self.keystore_status.setObjectName("KeyStoreStatus")
+        self.keystore_status.setTextFormat(Qt.TextFormat.RichText)
         self.keystore_status.setWordWrap(True)
         self.keystore_status.setAlignment(Qt.AlignmentFlag.AlignCenter)
         side_layout.addWidget(self.keystore_status)
+
+        self.theme_btn = QPushButton()
+        self.theme_btn.setObjectName("ThemeToggle")
+        self.theme_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.theme_btn.setToolTip("تبديل مظهر التطبيق بين الفاتح والداكن")
+        self.theme_btn.clicked.connect(self._toggle_theme)
+        side_layout.addWidget(self.theme_btn)
 
         version = QLabel(f"الإصدار {__version__}")
         version.setObjectName("AppVersion")
@@ -93,8 +130,8 @@ class MainWindow(QMainWindow):
         # ------------------------------------------------------------ منطقة المحتوى
         content = QWidget()
         content_layout = QVBoxLayout(content)
-        content_layout.setContentsMargins(16, 14, 16, 10)
-        content_layout.setSpacing(10)
+        content_layout.setContentsMargins(16, 12, 16, 10)
+        content_layout.setSpacing(8)
 
         self.stack = QStackedWidget()
         self.pages = [
@@ -114,20 +151,14 @@ class MainWindow(QMainWindow):
         root_layout.addWidget(content, 1)
 
         # ------------------------------------------------------------ الشريط الجانبي — الأزرار
-        nav_entries = [
-            ("تشفير الملفات", "تشفير ملف واحد إلى صيغة .ucs"),
-            ("فك تشفير الملفات", "استعادة الملفات المشفرة .ucs"),
-            ("تشفير المجلدات", "أرشفة وتشفير المجلدات .ucsf"),
-            ("إدارة المفاتيح", "توليد المفاتيح وتصديرها واستيرادها"),
-            ("التوقيع والتحقق", "توقيع Ed25519 والتحقق من البصمات"),
-            ("الإعدادات", "المظهر ومعاملات Argon2id"),
-        ]
-        for index, (label, tip) in enumerate(nav_entries):
+        for index, (label, tip, kind) in enumerate(_NAV_ENTRIES):
             button = QPushButton(label)
             button.setProperty("nav", True)
             button.setCheckable(True)
             button.setCursor(Qt.CursorShape.PointingHandCursor)
             button.setToolTip(tip)
+            button.setIcon(make_icon(kind, NAV_ICON_IDLE))
+            button.setIconSize(QSize(20, 20))
             button.clicked.connect(lambda _checked=False, i=index: self.go_to(i))
             self.nav_group.addButton(button, index)
             side_layout.insertWidget(self._nav_insert_at + index, button)
@@ -136,6 +167,7 @@ class MainWindow(QMainWindow):
 
         # ------------------------------------------------------------ شريط الحالة
         status = QStatusBar()
+        status.setSizeGripEnabled(False)
         self.setStatusBar(status)
         self.status_label = QLabel("جاهز")
         self.progress_bar = QProgressBar()
@@ -147,6 +179,7 @@ class MainWindow(QMainWindow):
         self.progress_bar.setVisible(False)
         self.cancel_btn = QPushButton("إلغاء العملية")
         self.cancel_btn.setProperty("danger", True)
+        self.cancel_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.cancel_btn.setVisible(False)
         self.cancel_btn.clicked.connect(self.cancel_task)
         status.addWidget(self.status_label, 1)
@@ -164,27 +197,60 @@ class MainWindow(QMainWindow):
             return
         self.stack.setCurrentIndex(index)
         self.nav_buttons[index].setChecked(True)
+        for i, button in enumerate(self.nav_buttons):
+            kind = _NAV_ENTRIES[i][2]
+            button.setIcon(make_icon(kind, NAV_ICON_ACTIVE if i == index else NAV_ICON_IDLE))
         self.status_message(self.nav_buttons[index].toolTip())
 
     def apply_theme(self, theme: str) -> None:
         app = QApplication.instance()
         if app is not None:
             app.setStyleSheet(load_stylesheet(theme))
+        self._update_theme_button(theme)
         repolish(self)
         self.log_panel.text.update()
+
+    def _update_theme_button(self, theme: str) -> None:
+        if theme == "dark":
+            self.theme_btn.setText("التبديل إلى الوضع الفاتح")
+            self.theme_btn.setIcon(make_icon("sun", "#c9d6ec"))
+        else:
+            self.theme_btn.setText("التبديل إلى الوضع الداكن")
+            self.theme_btn.setIcon(make_icon("moon", "#c9d6ec"))
+        self.theme_btn.setIconSize(QSize(16, 16))
+
+    def _toggle_theme(self) -> None:
+        current = self.ctx.settings_store.settings.theme
+        theme = "light" if current == "dark" else "dark"
+        self.ctx.settings_store.update_theme(theme)
+        self.apply_theme(theme)
+        # تحديث أزرار المظهر في صفحة الإعدادات دون إعادة إطلاق الإشارات
+        settings_page = self.pages[5]
+        refresh = getattr(settings_page, "refresh", None)
+        if callable(refresh):
+            refresh()
+        self.notify(f"تم تبديل المظهر إلى الوضع {'الداكن' if theme == 'dark' else 'الفاتح'}.", "info")
 
     def _update_keystore_status(self) -> None:
         key_service = self.ctx.key_service
         if not key_service.keystore_exists:
-            self.keystore_status.setText("خزنة المفاتيح: غير منشأة بعد")
+            state, title, detail = "none", "غير منشأة", "أنشئها من «إدارة المفاتيح»"
         elif key_service.is_unlocked:
             try:
                 count = len(key_service.list_own_keys())
             except Exception:  # noqa: BLE001
                 count = 0
-            self.keystore_status.setText(f"خزنة المفاتيح: مفتوحة ({count} مفتاح)")
+            state, title, detail = "ok", "مفتوحة", f"{count} مفتاح في الذاكرة"
         else:
-            self.keystore_status.setText("خزنة المفاتيح: مقفلة")
+            state, title, detail = "locked", "مقفلة", "أدخل كلمة المرور الرئيسية"
+        dot = _STATUS_DOT[state]
+        self.keystore_status.setProperty("state", state)
+        self.keystore_status.setText(
+            f'<span style="color:{dot}; font-size:12pt;">●</span> '
+            f'<b>خزنة المفاتيح: {title}</b><br>'
+            f'<span style="font-size:8pt;">{detail}</span>'
+        )
+        repolish(self.keystore_status)
 
     def refresh_pages(self) -> None:
         for page in self.pages:
@@ -277,7 +343,7 @@ class MainWindow(QMainWindow):
     def _on_task_progress(self, percent: float, message: str) -> None:
         value = max(0, min(100, int(round(percent))))
         self.progress_bar.setValue(value)
-        self.progress_bar.setFormat(f"%p%")
+        self.progress_bar.setFormat("%p%")
         if message:
             self.status_label.setText(f"{self._busy_title}: {message}")
 

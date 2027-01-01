@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QSize, Qt
 from PySide6.QtWidgets import (
     QComboBox,
     QFileDialog,
@@ -20,7 +20,8 @@ from ...core.file_format import WRAP_PASSWORD
 from ...services.common import DecryptResult
 from ...services.file_service import FileInfo
 from ...util import format_duration, format_size
-from ..helpers import clear_badge, hint_label, make_card, page_header, section_title, set_badge
+from ..helpers import PageHeader, clear_badge, field_label, hint_label, make_card, section_title, set_badge
+from ..icons import make_icon
 from ..widgets.drop_zone import DropZone
 from ..widgets.protection import UnwrapSelector, populate_verify_combo
 from .base import BasePage, open_folder
@@ -39,12 +40,13 @@ class DecryptPage(BasePage):
         self._info: FileInfo | None = None
         self._last_output: Path | None = None
 
-        title, subtitle = page_header(
-            "فك تشفير الملفات",
-            "اختر ملفاً مشفراً (.ucs)، أدخل كلمة المرور أو المفتاح الخاص المناسب، ثم استعد الملف الأصلي. يُكتشف أي تعديل على الملف قبل إنتاج الناتج.",
+        self.body.addWidget(
+            PageHeader(
+                "decrypt",
+                "فك تشفير الملفات",
+                "اختر ملفاً مشفراً (.ucs)، أدخل كلمة المرور أو المفتاح الخاص المناسب، ثم استعد الملف الأصلي. يُكتشف أي تعديل على الملف قبل إنتاج الناتج.",
+            )
         )
-        self.body.addWidget(title)
-        self.body.addWidget(subtitle)
 
         # ------------------------------------------------------------ بطاقة الملف
         file_card = make_card()
@@ -77,10 +79,11 @@ class DecryptPage(BasePage):
         self.unwrap = UnwrapSelector(self.ctx.key_service)
         key_layout.addWidget(self.unwrap, 1, 0, 1, 3)
 
-        key_layout.addWidget(QLabel("مفتاح التحقق من التوقيع المضمن (اختياري):"), 2, 0)
+        key_layout.addWidget(field_label("مفتاح التحقق من التوقيع المضمن (اختياري):"), 2, 0)
         self.verify_combo = QComboBox()
-        self.verify_combo.setMinimumWidth(260)
+        self.verify_combo.setMinimumWidth(280)
         key_layout.addWidget(self.verify_combo, 2, 1, Qt.AlignmentFlag.AlignRight)
+        key_layout.setColumnStretch(2, 1)
         key_layout.addWidget(
             hint_label(
                 "إن كانت الحزمة موقعة رقمياً فاختر المفتاح العام Ed25519 للمُرسل للتحقق من سلامتها ومصدرها قبل فك التشفير."
@@ -98,11 +101,12 @@ class DecryptPage(BasePage):
         out_layout.setContentsMargins(16, 14, 16, 14)
         out_layout.setVerticalSpacing(8)
         out_layout.addWidget(section_title("3) مجلد استعادة الملف"), 0, 0, 1, 3)
-        out_layout.addWidget(QLabel("مجلد المخرجات:"), 1, 0)
+        out_layout.addWidget(field_label("مجلد المخرجات:"), 1, 0)
         self.output_dir_edit = QLineEdit()
         self.output_dir_edit.setPlaceholderText("افتراضياً: المجلد نفسه الذي يحتوي الملف المشفر")
         self.output_dir_edit.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
         browse = QPushButton("اختيار...")
+        browse.setCursor(Qt.CursorShape.PointingHandCursor)
         browse.clicked.connect(self._browse_output_dir)
         out_layout.addWidget(self.output_dir_edit, 1, 1)
         out_layout.addWidget(browse, 1, 2)
@@ -113,13 +117,17 @@ class DecryptPage(BasePage):
         actions.setSpacing(8)
         self.decrypt_btn = QPushButton("فك تشفير الملف")
         self.decrypt_btn.setProperty("primary", True)
+        self.decrypt_btn.setIcon(make_icon("decrypt", "#ffffff"))
+        self.decrypt_btn.setIconSize(QSize(18, 18))
         self.decrypt_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.decrypt_btn.setEnabled(False)
         self.decrypt_btn.clicked.connect(self._start_decrypt)
         clear_btn = QPushButton("تفريغ الحقول")
+        clear_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         clear_btn.clicked.connect(self.reset)
         self.open_btn = QPushButton("فتح مجلد المخرجات")
         self.open_btn.setProperty("flat", True)
+        self.open_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.open_btn.clicked.connect(self._open_output_folder)
         self.open_btn.setVisible(False)
         actions.addWidget(self.decrypt_btn)

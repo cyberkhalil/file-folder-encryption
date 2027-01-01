@@ -11,6 +11,7 @@ from PySide6.QtWidgets import QApplication, QMessageBox
 
 from . import __app_name__, __version__
 from .context import AppContext
+from .ui.icons import make_app_icon
 from .ui.main_window import MainWindow
 
 
@@ -36,6 +37,7 @@ def create_application(argv: list[str] | None = None) -> QApplication:
     app.setApplicationDisplayName(__app_name__)
     app.setApplicationVersion(__version__)
     app.setOrganizationName("SecureVault")
+    app.setWindowIcon(make_app_icon())
     app.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
     try:
         app.setStyle("Fusion")

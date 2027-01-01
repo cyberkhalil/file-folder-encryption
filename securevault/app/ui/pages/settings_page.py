@@ -1,10 +1,9 @@
 """صفحة الإعدادات: المظهر (فاتح/داكن)، معاملات Argon2id الافتراضية، ومعلومات التطبيق."""
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QSize, Qt
 from PySide6.QtWidgets import (
     QComboBox,
-    QFrame,
     QGridLayout,
     QHBoxLayout,
     QLabel,
@@ -28,19 +27,21 @@ from ...core.kdf import (
     Argon2Params,
 )
 from ...storage.paths import LOG_FILENAME
-from ..helpers import clear_badge, hint_label, make_card, page_header, section_title, set_badge
+from ..helpers import PageHeader, clear_badge, field_label, hint_label, make_card, section_title, set_badge
+from ..icons import make_icon
 from .base import BasePage
 
 
 class SettingsPage(BasePage):
     def __init__(self, win, parent: QWidget | None = None) -> None:
         super().__init__(win, parent)
-        title, subtitle = page_header(
-            "الإعدادات",
-            "خصّص مظهر التطبيق واضبط المعاملات الافتراضية لاشتقاق المفاتيح من كلمات المرور (Argon2id).",
+        self.body.addWidget(
+            PageHeader(
+                "settings",
+                "الإعدادات",
+                "خصّص مظهر التطبيق واضبط المعاملات الافتراضية لاشتقاق المفاتيح من كلمات المرور (Argon2id).",
+            )
         )
-        self.body.addWidget(title)
-        self.body.addWidget(subtitle)
 
         # ------------------------------------------------------------ المظهر
         theme_card = make_card()
@@ -50,6 +51,8 @@ class SettingsPage(BasePage):
         theme_layout.addWidget(section_title("المظهر"), 0, 0, 1, 3)
         self.theme_light = QRadioButton("فاتح (Light)")
         self.theme_dark = QRadioButton("داكن (Dark)")
+        for radio in (self.theme_light, self.theme_dark):
+            radio.setCursor(Qt.CursorShape.PointingHandCursor)
         self.theme_light.toggled.connect(self._on_theme_toggled)
         theme_layout.addWidget(self.theme_light, 1, 0)
         theme_layout.addWidget(self.theme_dark, 1, 1)
@@ -76,29 +79,35 @@ class SettingsPage(BasePage):
             1, 0, 1, 4,
         )
 
-        argon_layout.addWidget(QLabel("الذاكرة (ميجابايت):"), 2, 0)
+        argon_layout.addWidget(field_label("الذاكرة (ميجابايت):"), 2, 0)
         self.memory_combo = QComboBox()
         for mib in (8, 16, 32, 64, 128, 256, 512, 1024):
             self.memory_combo.addItem(f"{mib} ميجابايت", mib * 1024)
+        self.memory_combo.setMinimumWidth(150)
         argon_layout.addWidget(self.memory_combo, 2, 1)
 
-        argon_layout.addWidget(QLabel("عدد التكرارات (Iterations):"), 2, 2)
+        argon_layout.addWidget(field_label("عدد التكرارات (Iterations):"), 2, 2)
         self.iterations_spin = QSpinBox()
         self.iterations_spin.setRange(MIN_ITERATIONS, MAX_ITERATIONS)
+        self.iterations_spin.setFixedWidth(110)
         argon_layout.addWidget(self.iterations_spin, 2, 3)
 
-        argon_layout.addWidget(QLabel("التوازي (Parallelism):"), 3, 0)
+        argon_layout.addWidget(field_label("التوازي (Parallelism):"), 3, 0)
         self.parallelism_spin = QSpinBox()
         self.parallelism_spin.setRange(MIN_PARALLELISM, MAX_PARALLELISM)
+        self.parallelism_spin.setFixedWidth(110)
         argon_layout.addWidget(self.parallelism_spin, 3, 1)
 
         argon_actions = QHBoxLayout()
         argon_actions.setSpacing(8)
         self.save_btn = QPushButton("حفظ معاملات Argon2id")
         self.save_btn.setProperty("primary", True)
+        self.save_btn.setIcon(make_icon("check", "#ffffff"))
+        self.save_btn.setIconSize(QSize(18, 18))
         self.save_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.save_btn.clicked.connect(self._save_argon)
         self.reset_btn = QPushButton("استعادة القيم الافتراضية")
+        self.reset_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.reset_btn.clicked.connect(self._reset_argon)
         argon_actions.addWidget(self.save_btn)
         argon_actions.addWidget(self.reset_btn)
